@@ -646,7 +646,16 @@ function fetchJson(url) { return fetchText(url).then(function (t) { try { return
 // Our own boxes (Icecast status, SHOUTcast currentsong) speak no CORS, so the web asks our server
 // to read them (music_np.php only allows those two hosts). Everything else is asked directly.
 function httpsify(u) { return 'https://auth.ejukebox.net/music_np.php?u=' + encodeURIComponent(String(u)); }
+// THE SONG FROM THE STREAM ITSELF (16 Oct 2026): every eJukebox stream carries it in its ICY metadata,
+// the same as any radio station. A browser cannot read that off an <audio> element, so our server
+// reads one metadata block off the stream (music_np.php?icy=) - no status page, no sid, any mount.
+function icyLookup(streamUrl) { return fetchJson('https://auth.ejukebox.net/music_np.php?icy=' + encodeURIComponent(String(streamUrl))).then(function (d) { return d && d.title ? decode(d.title) : null; }); }
 function lookup(s) {
+  var h = s.nowPlaying; if (!h) return Promise.resolve(null);
+  if (h.icy) return icyLookup(h.icy).then(function (t) { return t || (h.type && h.type !== 'icy' ? lookupTyped(s) : null); });
+  return lookupTyped(s);
+}
+function lookupTyped(s) {
   var h = s.nowPlaying; if (!h) return Promise.resolve(null);
   var grab = function (xml, name) { var m = new RegExp('<property name="' + name + '"><!\\[CDATA\\[([\\s\\S]*?)\\]\\]>').exec(xml) || new RegExp('<property name="' + name + '">([^<]*)</property>').exec(xml); return m ? m[1] : null; };
   var triton = function () { return h.key ? fetchText('https://np.tritondigital.com/public/nowplaying?mountName=' + encodeURIComponent(h.key) + '&numberToFetch=1&eventType=track').then(function (x) { return x ? joinAT(grab(x, 'track_artist_name'), grab(x, 'cue_title')) : null; }) : Promise.resolve(null); };

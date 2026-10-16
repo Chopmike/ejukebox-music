@@ -136,6 +136,13 @@ sitemap: false
   function poll() {
     if (!station || !station.nowPlaying) return;
     var np = station.nowPlaying, url = null;
+    // eJukebox streams: the song straight off the stream's ICY metadata, via our server (16 Oct 2026).
+    if (np.icy) {
+      fetch('https://auth.ejukebox.net/music_np.php?icy=' + encodeURIComponent(np.icy)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (d && d.title) $('song').textContent = d.title;
+      }).catch(function () {});
+      return;
+    }
     if (np.type === 'iheart' && np.id) url = 'https://au.api.iheart.com/api/v3/live-meta/stream/' + np.id + '/currentTrackMeta';
     if (np.type === 'abc' && np.key) url = 'https://music.abcradio.net.au/api/v1/plays/' + encodeURIComponent(np.key) + '/now.json';
     if (!url) return;
